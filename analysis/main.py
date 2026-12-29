@@ -8,7 +8,7 @@ def read_gr_header(gr_file):
     with open(gr_file) as f:
         words = f.readline().lstrip("# ").split()
     h = dict(zip(words[::2], words[1::2]))
-    return int(h["N"], float(h["rho"]), float(h["dr"]), int(h["n_configs"]))
+    return int(h["N"]), float(h["rho"]), float(h["dr"]), int(h["n_configs"])
 
 
 def normalise_and_plot_gr(gr_file, img_name, title):

@@ -42,6 +42,7 @@ void hmc_production(const Params& params, const Vec& pos, Vec& f, Vec& p, const 
 void gr_accumulate_histogram(const Params& params, const Vec& pos, VecInts& histogram, const double dr);
 
 int main(int argc, char * argv[]) {
+    std::clock_t main_start = std::clock();
     if (argc < 2) {
         std::printf("Usage: %s <tune_mc|tune_hmc|tune_n|production|all>\n", argv[0]);
         return 1;
@@ -127,6 +128,8 @@ int main(int argc, char * argv[]) {
         hmc_production(params, pos, f, p, M_tau, seeds, dt, n);
     }
     //---------------------------------------------------
+    std::clock_t main_end = std::clock();
+    std::printf("Time to run program: %.3f", double(main_end-main_start)/CLOCKS_PER_SEC);
 }
 
 Params make_params(int cells, double rho, double T, double rc) {
