@@ -1,6 +1,6 @@
 # Metropolis vs Hamiltonian Monte Carlo for a Lennard-Jones fluid
 
-Comparison of single-particle Metropolis Monte Carlo (MC) and Hamiltonian
+Comparison of single-particle Metropolis Monte Carlo (MC) and Hybrid/Hamiltonian
 Monte Carlo (HMC) for a 3D Lennard-Jones fluid (N = 500, rho = 0.83,
 T = 0.71 in reduced units, liquid argon at about 85 K). The methods are
 compared by CPU time per independent sample. Course project in computational
