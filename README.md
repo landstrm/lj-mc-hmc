@@ -64,3 +64,7 @@ files in `results/`.
 - `analysis/main.py`: runs the analysis and makes the figures
 - `analysis/plots.py`, `analysis/stats.py`: plotting and autocorrelation analysis
 - `report.pdf`: the report
+
+## Future work
+
+- Add Verlet neighbor lists to reduce force evaluation from $\mathcal{O}(N^2)$ to $\mathcal{O}(N)$
