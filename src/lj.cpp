@@ -1,5 +1,5 @@
-//g++ -std=c++17 -O2 Lj4.cpp -o lj4
-//caffeinate ./lj4
+//g++ -std=c++17 -O2 lj.cpp -o lj
+//caffeinate ./lj
 #include <algorithm> // stuff like max
 #include <cmath> //abs
 #include <cstdio> //normal c functions like printf
@@ -41,7 +41,19 @@ void test_different_n(const Params& params, const Vec& pos, Vec& f, Vec& p, cons
 void hmc_production(const Params& params, const Vec& pos, Vec& f, Vec& p, const int M, const VecInts& seeds, const double dt, const int n);
 void gr_accumulate_histogram(const Params& params, const Vec& pos, VecInts& histogram, const double dr);
 
-int main(void) {
+int main(int argc, char * argv[]) {
+    if (argc < 2) {
+        std::printf("Usage: %s <tune_mc|tune_hmc|tune_n|production|all>\n", argv[0]);
+        return 1;
+    }
+    const std::string stage = argv[1];
+    const bool known = stage == "tune_mc" || stage == "tune_hmc" || stage == "tune_n" || stage == "production" || stage == "all";
+
+        if (!known) {
+        std::printf("Unknown stage '%s'. Use tune_mc, tune_hmc, tune_n, production or all.\n", stage.c_str());
+        return 1;
+    }
+    auto run = [&](const char* name){return stage == "all" || stage == name;};
     const int cells = 5;
     //const double rho = 0.799, temp= 0.835, rc = 3;
     const double rho = 0.83, temp = 0.71, rc = 3;
@@ -54,9 +66,10 @@ int main(void) {
     
     const int M_tau = 10000;
     const int M_acc = 500;
-    const double dmax = 0.25;
     double epot_mc = fout.epot;
-    int n = 20;
+    const double dmax = 0.25; // maximum displacement selected from python analysis
+    const double dt = 0.014; // trajectory step length selected from python analysis
+    const int n = 10; // trajectory length selected from python analysis
     
     Rng rng_prep(12345);
 
@@ -69,7 +82,8 @@ int main(void) {
         std::printf("Error opening file\n");
         return 1;
     }
-    std::fprintf(file_equil, "SWEEP\tEPOT\t\tPRES\n");
+    std::fprintf(file_equil, "#Melting iterations: %d, Melting temp: %.2f, Equilibration iterations: %d, Equilibration temp: %.2f\n",M_melt, T_melt, M_equil, params.T);
+    std::fprintf(file_equil, "#SWEEP\tEPOT\t\tPRES\n");
 
     std::printf("Meltning...\n");
     Params params_melt = params; params_melt.T=T_melt;
@@ -89,29 +103,30 @@ int main(void) {
     std::fclose(file_equil);
     
     //---------------Metropolis Tuning-------------------
-    // const Vec dmaxs{0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95};
-    // Rng rng1(111);
-    // test_different_dmax(params, pos, M_acc, dmaxs, out_equil.epot, rng1);
-
-    // //---------------Metropolis Production---------------
-    const std::vector<int> seeds{0,1,2,3,4,5,6,7,8,9};
-    mc_production(params, pos, M_tau, f, dmax, out_equil.epot, seeds);
-
+    if (run("tune_mc")) {
+        const Vec dmaxs{0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95};
+        Rng rng1(111);
+        test_different_dmax(params, pos, M_acc, dmaxs, out_equil.epot, rng1);
+    }
     //---------------HMC Tuning--------------------------
-    // Vec dts{0.02, 0.018, 0.016, 0.014, 0.012, 0.01, 0.008, 0.006, 0.004, 0.002};//dts{0.02, 0.0175, 0.015, 0.0125, 0.01, 0.0075, 0.005, 0.0025};
-    // Rng rng2(222);
-    // test_different_dt(params, pos, f, p, M_acc, rng2, dts, n);
-
-    // const std::vector<int> ns{5,6,7,8,9,10,11,12,13,14,15,20,40};//ns{5, 8, 10, 12, 20}; 5,8,10,12,20,40
-    const double dt = 0.014;
-    // Rng rng3(333);
-    // test_different_n(params, pos, f, p, M_tau, rng3, dt, ns);
-
-    //---------------HMC Production----------------------
-    n = 6;//10;
-    hmc_production(params, pos, f, p, M_tau, seeds, dt, n);
-
-    // //---------------------------------------------------
+    if (run("tune_hmc")) {
+        Vec dts{0.02, 0.018, 0.016, 0.014, 0.012, 0.01, 0.008, 0.006, 0.004, 0.002};//dts{0.02, 0.0175, 0.015, 0.0125, 0.01, 0.0075, 0.005, 0.0025};
+        int n_tune = 20;
+        Rng rng2(222);
+        test_different_dt(params, pos, f, p, M_acc, rng2, dts, n_tune);
+    }
+    if (run("tune_n")) {
+        const std::vector<int> ns{5,6,7,8,9,10,11,12,13,14,15,20,40};
+        Rng rng3(333);
+        test_different_n(params, pos, f, p, M_tau, rng3, dt, ns);
+    }
+    //---------------Production---------------------------
+    if (run("production")) {
+        const std::vector<int> seeds{0,1,2,3,4,5,6,7,8,9};
+        mc_production(params, pos, M_tau, f, dmax, out_equil.epot, seeds);
+        hmc_production(params, pos, f, p, M_tau, seeds, dt, n);
+    }
+    //---------------------------------------------------
 }
 
 Params make_params(int cells, double rho, double T, double rc) {
@@ -259,7 +274,7 @@ int metropolis_sweep(const Params& params, Vec& pos, const double dmax, double& 
 }
 
 void test_different_dmax(const Params& params, const Vec& pos, const int M, const Vec dmaxs, const double epot_equil, Rng& rng){
-    std::string str = "mc_acceptance_dmax.dat";
+    std::string str = "mc_acceptance_dmax.csv";
     std::FILE *file = fopen(str.c_str(), "w");
     if (file == NULL){
         std::printf("Error opening file\n");
@@ -292,9 +307,9 @@ void mc_production(const Params& params, const Vec& pos, const int M, Vec& f, co
     std::FILE *sum_mc = fopen("summary_mc.csv", "w");
     std::fprintf(sum_mc, "seed,M,acc,ms_sweep,ms_force\n");
 
-    // const double dr = 0.02;
-    // VecInts histogram((int)std::floor(params.L/(2*dr)), 0);
-    // int n_configs = 0;
+    const double dr = 0.02;
+    VecInts histogram((int)std::floor(params.L/(2*dr)), 0);
+    int n_configs = 0;
 
     for (int seed: seeds){
         std::string str = "mc_seed_"+std::to_string(seed)+".dat";
@@ -325,15 +340,15 @@ void mc_production(const Params& params, const Vec& pos, const int M, Vec& f, co
 
             double pres = pressure(fout_metro.vir, params);
 
-            // if ((sweep+1) % 100 == 0) { gr_accumulate_histogram(params, pos_mc, histogram, dr); n_configs++; }
+            if ((sweep+1) % 100 == 0) { gr_accumulate_histogram(params, pos_mc, histogram, dr); n_configs++; }
 
             std::fprintf(file, "%d\t%.6f\t%.6f\n", sweep+1, fout_metro.epot/params.N, pres);
         }
-        // std::FILE *fg = fopen("gr_mc.dat", "w");
-        // std::fprintf(fg, "# n_configs %d dr %.4f N %d rho %.4f\n", n_configs, dr, params.N, params.rho);
-        // std::fprintf(fg, "r_lo,count\n");
-        // for (size_t k=0; k<histogram.size(); k++) std::fprintf(fg, "%.4f,%d\n", k*dr, histogram[k]);
-        // std::fclose(fg);
+        std::FILE *fg = fopen("gr_mc.dat", "w");
+        std::fprintf(fg, "# n_configs %d dr %.4f N %d rho %.4f\n", n_configs, dr, params.N, params.rho);
+        std::fprintf(fg, "r_lo,count\n");
+        for (size_t k=0; k<histogram.size(); k++) std::fprintf(fg, "%.4f,%d\n", k*dr, histogram[k]);
+        std::fclose(fg);
 
         std::fclose(file);
         std::fprintf(sum_mc, "%d,%d,%.4f,%.4f,%.4f\n", seed, M, (double)accepted/params.N/M, 1000*t_epot/M, 1000*t_forces/M);
@@ -385,7 +400,7 @@ bool hmc_step(const double T, const double dt, const int n_steps, Vec& f, Vec& p
 }
 
 void test_different_dt(const Params& params, const Vec& pos, Vec& f, Vec& p, const int M, Rng& rng, const Vec& dts, const int n){
-    std::string str = "hmc_acceptance_dt.dat";
+    std::string str = "hmc_acceptance_dt.csv";
     std::FILE *file = fopen(str.c_str(), "w");
     if (file == NULL){
         std::printf("Error opening file\n");
@@ -410,7 +425,7 @@ void test_different_dt(const Params& params, const Vec& pos, Vec& f, Vec& p, con
         }
         double acc=accepted*per_trial;
         std::printf("%.4f %.4f\n",dt, acc);
-        std::fprintf(file,"%.6f,%.6f,%d\n",dt, acc, M*params.N);
+        std::fprintf(file,"%.6f,%.6f,%d\n",dt, acc, M);
     }
     std::fclose(file);
 }
@@ -418,10 +433,9 @@ void test_different_dt(const Params& params, const Vec& pos, Vec& f, Vec& p, con
 void test_different_n(const Params& params, const Vec& pos, Vec& f, Vec& p, const int M, Rng& rng, const double dt, const VecInts ns){
     std::FILE *sum_hmc = fopen("summary_hmc_t_over_n.csv", "w");
     std::fprintf(sum_hmc, "n,M,acc,ms_traj\n");
-    std::string dt_str = std::to_string(dt);
     
     for (int n: ns){
-        std::string str = "hmc_dt_"+dt_str+"_n_"+std::to_string(n)+".dat";
+        std::string str = "hmc_n_"+std::to_string(n)+".dat";
         std::FILE *hmc_file = fopen(str.c_str(), "w");
 
         if (hmc_file == NULL){
@@ -451,6 +465,7 @@ void test_different_n(const Params& params, const Vec& pos, Vec& f, Vec& p, cons
         std::printf("Acceptance: %.4f\n",(double)accepted/M);
         std::printf("HMC time: %.3fs, time per iteration: %.3fms\n",t_hmc, 1000*t_hmc/M);
     }
+    std::fclose(sum_hmc);
 }
 
 void hmc_production(const Params& params, const Vec& pos, Vec& f, Vec& p, const int M, const VecInts& seeds, const double dt, const int n){
@@ -458,9 +473,9 @@ void hmc_production(const Params& params, const Vec& pos, Vec& f, Vec& p, const 
     std::FILE *sum_hmc = fopen("summary_hmc.csv", "w");
     std::fprintf(sum_hmc, "seed,n,M,acc,ms_traj\n");
 
-    // const double dr = 0.02; //
-    // VecInts histogram((int)std::floor(params.L/(2*dr)), 0);
-    // int n_configs = 0;
+    const double dr = 0.02; 
+    VecInts histogram((int)std::floor(params.L/(2*dr)), 0);
+    int n_configs = 0;
 
     for (int seed: seeds){
         std::string str = "hmc_seed_"+std::to_string(seed)+".dat";
@@ -487,15 +502,15 @@ void hmc_production(const Params& params, const Vec& pos, Vec& f, Vec& p, const 
 
             double pres = pressure(fout_hmc.vir, params);
             
-            // if (((sweep+1) % 100)==0) { gr_accumulate_histogram(params, pos_hmc, histogram, dr); n_configs++; }
+            if (((sweep+1) % 100)==0) { gr_accumulate_histogram(params, pos_hmc, histogram, dr); n_configs++; }
 
             std::fprintf(hmc_file, "%d\t%.6f\t%.6f\n", sweep+1, fout_hmc.epot/params.N, pres);
         }
-        // std::FILE *fg = fopen("gr_hmc.dat", "w");
-        // std::fprintf(fg, "# n_configs %d dr %.4f N %d rho %.4f\n", n_configs, dr, params.N, params.rho);
-        // std::fprintf(fg, "r_lo,count\n");
-        // for (size_t k=0; k<histogram.size(); k++) std::fprintf(fg, "%.4f,%d\n", k*dr, histogram[k]);
-        // std::fclose(fg);
+        std::FILE *fg = fopen("gr_hmc.dat", "w");
+        std::fprintf(fg, "# n_configs %d dr %.4f N %d rho %.4f\n", n_configs, dr, params.N, params.rho);
+        std::fprintf(fg, "r_lo,count\n");
+        for (size_t k=0; k<histogram.size(); k++) std::fprintf(fg, "%.4f,%d\n", k*dr, histogram[k]);
+        std::fclose(fg);
 
         std::fclose(hmc_file);
         std::fprintf(sum_hmc, "%d,%d,%d,%.4f,%.4f\n", seed, n, M, (double)accepted/M, 1000*t_hmc/M);
