@@ -26,7 +26,7 @@ experimental value; see the report for the discussion.
 
 ## Method
 
-- Truncated Lennard-Jones potential (cutoff 3 sigma), pressure with tail correction
+- Truncated Lennard-Jones potential (cutoff 3 $\sigma$), pressure with tail correction
 - MC: single-particle Metropolis moves
 - HMC: velocity Verlet trajectories with accept/reject on the total energy
 - Autocorrelation time from the ACF and from binning analysis
@@ -42,7 +42,7 @@ mkdir results
 cd results
 g++ -std=c++17 -O2 -o lj ../src/lj.cpp
 ./lj all
-python3 ../analysis/main.py
+python ../analysis/main.py
 ```
 
 `./lj all` runs every step and takes about 30 min. The steps can also be run
